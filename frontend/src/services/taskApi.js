@@ -1,4 +1,3 @@
-
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 const handleResponse = async (response) => {
@@ -7,7 +6,6 @@ const handleResponse = async (response) => {
   if (!response.ok) {
     throw new Error(data.message || 'Something went wrong')
   }
-
   return data
 }
 
