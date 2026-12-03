@@ -14,20 +14,22 @@ function App() {
   const [tasks, setTasks] = useState([])
   const [selectedStatus, setSelectedStatus] = useState('All')
 
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [updatingTaskId, setUpdatingTaskId] = useState('')
   const [deletingTaskId, setDeletingTaskId] = useState('')
 
-  // Load tasks from the backend
+  // Load all tasks once
   useEffect(() => {
     const loadTasks = async () => {
       try {
         setIsLoading(true)
         setError('')
 
-        const response = await getTasks(selectedStatus)
-
+        const response = await getTasks('All')
         setTasks(response.tasks)
       } catch (error) {
         setError(error.message || 'Failed to load tasks')
@@ -37,24 +39,36 @@ function App() {
     }
 
     loadTasks()
-  }, [selectedStatus])
+  }, [])
 
- // Create a task through the backend
-const handleAddTask = async (newTask) => {
-  const response = await createTask(newTask)
+  // Calculate summary counts from all tasks
+  const totalTasks = tasks.length
 
-  if (
-    selectedStatus === 'All' ||
-    response.task.status === selectedStatus
-  ) {
+  const todoTasks = tasks.filter(
+    (task) => task.status === 'To Do'
+  ).length
+
+  const inProgressTasks = tasks.filter(
+    (task) => task.status === 'In Progress'
+  ).length
+
+  const completedTasks = tasks.filter(
+    (task) => task.status === 'Done'
+  ).length
+
+  // Create a task through the backend
+  const handleAddTask = async (newTask) => {
+    const response = await createTask(newTask)
+
     setTasks((previousTasks) => [
       response.task,
       ...previousTasks,
     ])
-  }
 
-  return response.task
-}
+    setIsFormOpen(false)
+
+    return response.task
+  }
 
   // Update task status through the backend
   const handleUpdateStatus = async (taskId, newStatus) => {
@@ -64,17 +78,10 @@ const handleAddTask = async (newTask) => {
 
       const response = await updateTaskStatusAPI(taskId, newStatus)
 
-      // Update the task in the UI
       setTasks((previousTasks) =>
-        previousTasks
-          .map((task) =>
-            task._id === taskId ? response.task : task
-          )
-          .filter(
-            (task) =>
-              selectedStatus === 'All' ||
-              task.status === selectedStatus
-          )
+        previousTasks.map((task) =>
+          task._id === taskId ? response.task : task
+        )
       )
     } catch (error) {
       setError(error.message || 'Failed to update task status')
@@ -109,92 +116,269 @@ const handleAddTask = async (newTask) => {
     }
   }
 
+  // Apply status filter and search to the table
+  const filteredTasks = tasks.filter((task) => {
+    const searchText = searchQuery.toLowerCase().trim()
+
+    const matchesStatus =
+      selectedStatus === 'All' ||
+      task.status === selectedStatus
+
+    const matchesSearch =
+      task.title.toLowerCase().includes(searchText) ||
+      (task.description || '').toLowerCase().includes(searchText)
+
+    return matchesStatus && matchesSearch
+  })
+
   return (
     <div className="app">
+      {/* Dashboard Header */}
       <header className="app-header">
-        <h1>Task Tracker</h1>
-        <p>Manage your tasks and stay productive.</p>
+        <div>
+          <h1>Task Management</h1>
+          <p>Organize your work and stay on top of your tasks.</p>
+        </div>
       </header>
 
+      {/* Summary Cards */}
+      <section className="summary-grid">
+        <article className="summary-card total-card">
+          <div className="summary-card-content">
+            <p>Total Tasks</p>
+            <h2>{totalTasks}</h2>
+            <span>All tasks</span>
+          </div>
+          <div className="summary-icon">▤</div>
+        </article>
+
+        <article className="summary-card todo-card">
+          <div className="summary-card-content">
+            <p>To Do</p>
+            <h2>{todoTasks}</h2>
+            <span>Not started</span>
+          </div>
+          <div className="summary-icon">○</div>
+        </article>
+
+        <article className="summary-card progress-card">
+          <div className="summary-card-content">
+            <p>In Progress</p>
+            <h2>{inProgressTasks}</h2>
+            <span>Currently working</span>
+          </div>
+          <div className="summary-icon">◷</div>
+        </article>
+
+        <article className="summary-card completed-card">
+          <div className="summary-card-content">
+            <p>Completed</p>
+            <h2>{completedTasks}</h2>
+            <span>Successfully done</span>
+          </div>
+          <div className="summary-icon">✓</div>
+        </article>
+      </section>
+
+      {/* Add Task Modal */}
+      {isFormOpen && (
+        <div
+          className="modal-overlay"
+          onClick={() => setIsFormOpen(false)}
+        >
+          <div
+            className="task-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2>Create New Task</h2>
+                <p>Add the details of your new task below.</p>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close-button"
+                onClick={() => setIsFormOpen(false)}
+                aria-label="Close modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <TaskForm onAddTask={handleAddTask} />
+          </div>
+        </div>
+      )}
+
+      {/* Main Dashboard */}
       <main className="task-container">
-        <TaskForm onAddTask={handleAddTask} />
-
         <section className="task-list">
+          {/* Task List Header */}
           <div className="task-list-header">
-            <h2>My Tasks ({tasks.length})</h2>
-
-            <select
-              value={selectedStatus}
-              onChange={(event) =>
-                setSelectedStatus(event.target.value)
-              }
-              aria-label="Filter tasks by status"
-            >
-              <option value="All">All Tasks</option>
-              <option value="To Do">To Do</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Done">Done</option>
-            </select>
+            <div>
+              <h2>All Tasks</h2>
+              <p>View and manage your tasks in one place.</p>
+            </div>
           </div>
 
+          {/* Search, Filter and Add Task */}
+          <div className="task-toolbar">
+            {/* Search */}
+            <div className="search-box">
+              <span className="search-icon">⌕</span>
+
+              <input
+                type="search"
+                placeholder="Search tasks..."
+                value={searchQuery}
+                onChange={(event) =>
+                  setSearchQuery(event.target.value)
+                }
+                aria-label="Search tasks"
+              />
+            </div>
+
+            {/* Filter and Add Task */}
+            <div className="toolbar-actions">
+              <select
+                className="status-filter"
+                value={selectedStatus}
+                onChange={(event) =>
+                  setSelectedStatus(event.target.value)
+                }
+                aria-label="Filter tasks by status"
+              >
+                <option value="All">All Tasks</option>
+                <option value="To Do">To Do</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Done">Completed</option>
+              </select>
+
+              <button
+                className="add-task-button"
+                onClick={() => setIsFormOpen(true)}
+              >
+                <span>+</span> Add Task
+              </button>
+            </div>
+          </div>
+
+          {/* Application Error */}
           {error && (
             <p className="app-error" role="alert">
               {error}
             </p>
           )}
 
+          {/* Loading State */}
           {isLoading ? (
-            <p className="loading-message">Loading tasks...</p>
-          ) : tasks.length === 0 ? (
-            <p className="empty-message">
-              No tasks found. Add your first task!
-            </p>
+            <div className="loading-message">
+              <p>Loading your tasks...</p>
+            </div>
+          ) : filteredTasks.length === 0 ? (
+            <div className="empty-message">
+              <div className="empty-icon">✓</div>
+
+              <h3>
+                {searchQuery || selectedStatus !== 'All'
+                  ? 'No matching tasks found'
+                  : 'No tasks found'}
+              </h3>
+
+              <p>
+                {searchQuery || selectedStatus !== 'All'
+                  ? 'Try changing your search or status filter.'
+                  : 'You have no tasks here yet. Create your first task to get started.'}
+              </p>
+
+              {!searchQuery && selectedStatus === 'All' && (
+                <button
+                  className="add-task-button"
+                  onClick={() => setIsFormOpen(true)}
+                >
+                  + Add Your First Task
+                </button>
+              )}
+            </div>
           ) : (
-            tasks.map((task) => (
-              <article className="task-card" key={task._id}>
-                <div className="task-card-header">
-                  <h3>{task.title}</h3>
+            /* Task Table */
+            <div className="task-table-wrapper">
+              <table className="task-table">
+                <thead>
+                  <tr>
+                    <th>Task Details</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Created Date</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
 
-                  <span className={`priority ${task.priority.toLowerCase()}`}>
-                    {task.priority}
-                  </span>
-                </div>
+                <tbody>
+                  {filteredTasks.map((task) => (
+                    <tr key={task._id}>
+                      <td>
+                        <div className="task-details">
+                          <h3>{task.title}</h3>
 
-                {task.description && <p>{task.description}</p>}
+                          <p>
+                            {task.description || 'No description provided'}
+                          </p>
+                        </div>
+                      </td>
 
-                <div className="task-card-footer">
-                  <label>
-                    Status:
-                    <select
-                      value={task.status}
-                      disabled={updatingTaskId === task._id}
-                      onChange={(event) =>
-                        handleUpdateStatus(task._id, event.target.value)
-                      }
-                    >
-                      <option value="To Do">To Do</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Done">Done</option>
-                    </select>
-                  </label>
+                      <td>
+                        <span
+                          className={`priority ${task.priority.toLowerCase()}`}
+                        >
+                          {task.priority}
+                        </span>
+                      </td>
 
-                  <span>
-                    Created:{' '}
-                    {new Date(task.createdAt).toLocaleDateString()}
-                  </span>
+                      <td>
+                        <select
+                          className={`task-status ${task.status
+                            .toLowerCase()
+                            .replace(/\s+/g, '-')}`}
+                          value={task.status}
+                          disabled={updatingTaskId === task._id}
+                          onChange={(event) =>
+                            handleUpdateStatus(
+                              task._id,
+                              event.target.value
+                            )
+                          }
+                          aria-label={`Update status for ${task.title}`}
+                        >
+                          <option value="To Do">To Do</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="Done">Done</option>
+                        </select>
+                      </td>
 
-                  <button
-                    className="delete-button"
-                    disabled={deletingTaskId === task._id}
-                    onClick={() => handleDeleteTask(task._id)}
-                  >
-                    {deletingTaskId === task._id
-                      ? 'Deleting...'
-                      : 'Delete'}
-                  </button>
-                </div>
-              </article>
-            ))
+                      <td>
+                        <span className="created-date">
+                          {new Date(task.createdAt).toLocaleDateString()}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          className="delete-button"
+                          disabled={deletingTaskId === task._id}
+                          onClick={() => handleDeleteTask(task._id)}
+                        >
+                          {deletingTaskId === task._id
+                            ? 'Deleting...'
+                            : 'Delete'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </main>

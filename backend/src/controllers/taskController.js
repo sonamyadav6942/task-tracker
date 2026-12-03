@@ -59,6 +59,9 @@ const getTasks = async (req, res) => {
       filter.status = status
     }
 
+    // Temporary delay for testing the loading state
+    // await new Promise((resolve) => setTimeout(resolve, 3000))
+
     const tasks = await Task.find(filter).sort({ createdAt: -1 })
 
     res.status(200).json({

@@ -33,7 +33,7 @@ function TaskForm({ onAddTask }) {
 
       await onAddTask(newTask)
 
-      // Clear form after successful task creation
+      // Reset form after successful creation
       setTitle('')
       setDescription('')
       setPriority('Medium')
@@ -46,34 +46,54 @@ function TaskForm({ onAddTask }) {
 
   return (
     <div className="task-form">
-      <h2>Add New Task</h2>
-
       <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="title">Task Title</label>
+        {/* Task Title */}
+        <div className="form-group">
+          <label htmlFor="title">
+            Task Title <span className="required-mark">*</span>
+          </label>
+
           <input
             id="title"
             type="text"
-            placeholder="Enter task title"
+            placeholder="e.g. Complete project documentation"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={100}
             required
           />
+
+          <div className="input-helper">
+            <span>Enter a clear and descriptive task title.</span>
+            <span>{title.length}/100</span>
+          </div>
+
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="description">Description</label>
+        {/* Description */}
+        <div className="form-group">
+          <label htmlFor="description">
+            Description <span className="optional-label">(Optional)</span>
+          </label>
+
           <textarea
             id="description"
-            placeholder="Enter task description"
+            placeholder="Add more details about this task..."
             value={description}
             onChange={(event) => setDescription(event.target.value)}
+            rows={4}
           />
         </div>
 
-        <div>
+        {/* Priority */}
+        <div className="form-group">
           <label htmlFor="priority">Priority</label>
+
           <select
             id="priority"
             value={priority}
@@ -85,11 +105,16 @@ function TaskForm({ onAddTask }) {
           </select>
         </div>
 
-        {error && <p className="form-error">{error}</p>}
-
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Adding Task...' : 'Add Task'}
-        </button>
+        {/* Form Actions */}
+        <div className="form-actions">
+          <button
+            type="submit"
+            className="submit-task-button"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? 'Creating Task...' : 'Create Task'}
+          </button>
+        </div>
       </form>
     </div>
   )
