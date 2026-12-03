@@ -79,7 +79,7 @@ Install the following before running the project:
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/sonamyadav6942/task-tracker
 cd task-tracker
 ```
 
